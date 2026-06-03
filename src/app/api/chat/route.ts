@@ -1,5 +1,6 @@
 import { anthropic } from "@ai-sdk/anthropic";
-import { bedrock } from "@ai-sdk/amazon-bedrock";
+import { createAmazonBedrock } from "@ai-sdk/amazon-bedrock";
+import { fromNodeProviderChain } from "@aws-sdk/credential-providers";
 import {
   streamText,
   convertToModelMessages,
@@ -17,14 +18,20 @@ const TOP_K = 6;
 const BODY_CHARS = 1500;
 const useBedrock = process.env.USE_BEDROCK === "1";
 
-// Provider: AWS Bedrock (AWS credential chain) or the Anthropic API.
+// Provider: AWS Bedrock (resolves credentials via the AWS node provider chain —
+// honors AWS_PROFILE / env / SSO / role) or the Anthropic API.
 function chatModel(): LanguageModel {
-  return useBedrock
-    ? bedrock(
-        process.env.BEDROCK_MODEL_ID ??
-          "us.anthropic.claude-haiku-4-5-20251001-v1:0",
-      )
-    : anthropic(process.env.ANTHROPIC_MODEL ?? "claude-haiku-4-5-20251001");
+  if (useBedrock) {
+    const bedrock = createAmazonBedrock({
+      region: process.env.AWS_REGION,
+      credentialProvider: fromNodeProviderChain(),
+    });
+    return bedrock(
+      process.env.BEDROCK_MODEL_ID ??
+        "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+    );
+  }
+  return anthropic(process.env.ANTHROPIC_MODEL ?? "claude-haiku-4-5-20251001");
 }
 
 function lastUserText(messages: UIMessage[]): string {
