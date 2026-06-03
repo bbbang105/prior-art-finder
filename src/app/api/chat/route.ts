@@ -12,6 +12,7 @@ import {
 import { z } from "zod";
 import { loadVault } from "@/core/loadVault";
 import { buildIndex, search } from "@/core/search";
+import { semanticSearch, rrf } from "@/retrieval/semantic";
 
 // Node runtime: the retrieval layer reads the vault from the filesystem.
 export const runtime = "nodejs";
@@ -21,6 +22,7 @@ const TOP_K = 6;
 const BODY_CHARS = 1200;
 const MAX_STEPS = 5;
 const useBedrock = process.env.USE_BEDROCK === "1";
+const useSemantic = process.env.USE_SEMANTIC === "1";
 
 // Provider: AWS Bedrock (AWS node credential chain — honors AWS_PROFILE / env /
 // SSO / role) or the Anthropic API.
@@ -83,21 +85,35 @@ export async function POST(req: Request) {
         .describe("공백으로 구분한 검색 키워드 (동의어 포함 권장)"),
     }),
     execute: async ({ query }) => {
-      const hits = search(idx, query, { limit: TOP_K });
-      console.info(`[prior-art]   🔎 searchVault("${query}") → ${hits.length} hits`);
+      const keyword = search(idx, query, { limit: TOP_K * 2 });
+      let hits = keyword.slice(0, TOP_K);
+      let mode = "bm25";
+      if (useSemantic) {
+        try {
+          const sem = await semanticSearch(query, TOP_K * 2);
+          hits = rrf([keyword, sem], TOP_K); // keyword + vector fusion
+          mode = "hybrid";
+        } catch (e) {
+          console.warn(
+            `[prior-art]   semantic search unavailable (keyword only): ${(e as Error).message}`,
+          );
+        }
+      }
+      console.info(`[prior-art]   🔎 searchVault("${query}") [${mode}] → ${hits.length} hits`);
       hits.forEach((h, i) =>
         console.info(
-          `  [${i + 1}] ${h.score.toFixed(1).padStart(5)}  ${h.domain ?? "-"}/${h.kind ?? "-"}  ${h.path}`,
+          `  [${i + 1}] ${h.score.toFixed(3).padStart(6)}  ${h.domain ?? "-"}/${h.kind ?? "-"}  ${h.path}`,
         ),
       );
       return {
         query,
+        mode,
         hits: hits.map((h) => ({
           path: h.path,
           title: h.title,
           domain: h.domain,
           kind: h.kind,
-          score: Math.round(h.score * 10) / 10,
+          score: h.score,
           excerpt: (byPath.get(h.path)?.body ?? h.snippet).slice(0, BODY_CHARS),
         })),
       };
