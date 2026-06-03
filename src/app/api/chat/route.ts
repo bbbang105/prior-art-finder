@@ -66,10 +66,27 @@ export async function POST(req: Request) {
   }
 
   const query = lastUserText(messages);
+  const t0 = Date.now();
   const docs = loadVault(vaultPath);
   const idx = buildIndex(docs);
   const hits = query ? search(idx, query, { limit: TOP_K }) : [];
   const byPath = new Map(docs.map((d) => [d.path, d]));
+  const modelLabel = useBedrock
+    ? `bedrock:${process.env.BEDROCK_MODEL_ID ?? "us.anthropic.claude-haiku-4-5-20251001-v1:0"}`
+    : `anthropic:${process.env.ANTHROPIC_MODEL ?? "claude-haiku-4-5-20251001"}`;
+
+  // ── server-side trace (printed in the `pnpm dev` terminal) ──
+  console.info(`\n[prior-art] ▶ query: "${query}"`);
+  console.info(
+    `[prior-art]   model=${modelLabel} · vault=${docs.length} notes · BM25 retrieved in ${Date.now() - t0}ms`,
+  );
+  console.info(`[prior-art]   hits (${hits.length}) → sent to LLM as context:`);
+  hits.forEach((h, i) =>
+    console.info(
+      `  [${i + 1}] score=${h.score.toFixed(1).padStart(5)}  ${h.domain ?? "-"}/${h.kind ?? "-"}  ${h.path}`,
+    ),
+  );
+  if (!hits.length) console.info("  (no matching notes)");
 
   const context = hits.length
     ? hits
@@ -91,10 +108,20 @@ export async function POST(req: Request) {
     context,
   ].join("\n");
 
+  // Set DEBUG_PROMPT=1 to dump the full prompt sent to the model.
+  if (process.env.DEBUG_PROMPT === "1") {
+    console.info(`\n[prior-art] ── system prompt (${system.length} chars) ──\n${system}\n[prior-art] ── end prompt ──\n`);
+  }
+
   const result = streamText({
     model: chatModel(),
     system,
     messages: await convertToModelMessages(messages),
+    onFinish({ usage, finishReason }) {
+      console.info(
+        `[prior-art] ✓ done · ${finishReason} · tokens in/out=${usage?.inputTokens ?? "?"}/${usage?.outputTokens ?? "?"} · ${Date.now() - t0}ms total\n`,
+      );
+    },
   });
 
   return result.toUIMessageStreamResponse();
