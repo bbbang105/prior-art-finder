@@ -1,0 +1,94 @@
+import { anthropic } from "@ai-sdk/anthropic";
+import { bedrock } from "@ai-sdk/amazon-bedrock";
+import {
+  streamText,
+  convertToModelMessages,
+  type LanguageModel,
+  type UIMessage,
+} from "ai";
+import { loadVault } from "@/core/loadVault";
+import { buildIndex, search } from "@/core/search";
+
+// Node runtime: the retrieval layer reads the vault from the filesystem.
+export const runtime = "nodejs";
+export const maxDuration = 30;
+
+const TOP_K = 6;
+const BODY_CHARS = 1500;
+const useBedrock = process.env.USE_BEDROCK === "1";
+
+// Provider: AWS Bedrock (AWS credential chain) or the Anthropic API.
+function chatModel(): LanguageModel {
+  return useBedrock
+    ? bedrock(
+        process.env.BEDROCK_MODEL_ID ??
+          "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      )
+    : anthropic(process.env.ANTHROPIC_MODEL ?? "claude-haiku-4-5-20251001");
+}
+
+function lastUserText(messages: UIMessage[]): string {
+  const last = [...messages].reverse().find((m) => m.role === "user");
+  if (!last) return "";
+  return last.parts
+    .filter((p): p is { type: "text"; text: string } => p.type === "text")
+    .map((p) => p.text)
+    .join(" ")
+    .trim();
+}
+
+export async function POST(req: Request) {
+  if (!useBedrock && !process.env.ANTHROPIC_API_KEY) {
+    return new Response(
+      "ANTHROPIC_API_KEY가 없습니다. .env.example을 .env.local로 복사해 키를 넣거나, USE_BEDROCK=1 로 AWS Bedrock을 사용하세요.",
+      { status: 500 },
+    );
+  }
+  const vaultPath = process.env.VAULT_PATH;
+  if (!vaultPath) {
+    return new Response("VAULT_PATH가 설정되지 않았습니다.", { status: 500 });
+  }
+
+  let messages: UIMessage[];
+  try {
+    const body = await req.json();
+    messages = body.messages;
+    if (!Array.isArray(messages)) throw new Error("messages must be an array");
+  } catch {
+    return new Response("잘못된 요청입니다.", { status: 400 });
+  }
+
+  const query = lastUserText(messages);
+  const docs = loadVault(vaultPath);
+  const idx = buildIndex(docs);
+  const hits = query ? search(idx, query, { limit: TOP_K }) : [];
+  const byPath = new Map(docs.map((d) => [d.path, d]));
+
+  const context = hits.length
+    ? hits
+        .map((h, i) => {
+          const body = (byPath.get(h.path)?.body ?? h.snippet).slice(0, BODY_CHARS);
+          return `### [${i + 1}] ${h.title}\n경로: ${h.path}\n도메인: ${h.domain ?? "-"} · 종류: ${h.kind ?? "-"}\n---\n${body}`;
+        })
+        .join("\n\n")
+    : "(관련 노트를 찾지 못했습니다.)";
+
+  const system = [
+    "너는 사용자가 자신이 과거에 직접 쓴 작업 노트(PR·트러블슈팅·설계 등)를 떠올리도록 돕는 비서다.",
+    "아래 '검색된 노트'에 있는 내용만 근거로 한국어로 답한다. 거기 없는 내용을 지어내지 마라.",
+    "항상 출처를 [[경로]] 형식으로 인용한다.",
+    "답변 구조: **이렇게 했었음** → **⚠ 함정**(있으면) → **📎 출처**.",
+    "관련 노트가 없으면 솔직히 '과거 기록을 못 찾았어요'라고 답한다.",
+    "",
+    "## 검색된 노트",
+    context,
+  ].join("\n");
+
+  const result = streamText({
+    model: chatModel(),
+    system,
+    messages: await convertToModelMessages(messages),
+  });
+
+  return result.toUIMessageStreamResponse();
+}
