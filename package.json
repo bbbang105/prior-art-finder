@@ -26,12 +26,14 @@
     "ai": "^6.0.195",
     "fast-glob": "^3.3.3",
     "gray-matter": "^4.0.3",
+    "highlight.js": "^11.11.1",
     "minisearch": "^7.2.0",
     "next": "^16.2.7",
     "pg": "^8.21.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-markdown": "^10.1.0",
+    "rehype-highlight": "^7.0.2",
     "zod": "^4.4.3"
   },
   "devDependencies": {

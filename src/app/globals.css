@@ -13,8 +13,9 @@
   --color-accent-soft: #efedff;
 }
 
+/* dark vars (auto when OS is dark unless user forced light; or forced via .dark) */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not(.light) {
     --color-bg: #0f0f12;
     --color-fg: #ececee;
     --color-muted: #9b9ba4;
@@ -25,6 +26,17 @@
     --color-accent-fg: #0f0f12;
     --color-accent-soft: #1c1a33;
   }
+}
+:root.dark {
+  --color-bg: #0f0f12;
+  --color-fg: #ececee;
+  --color-muted: #9b9ba4;
+  --color-faint: #6b6b74;
+  --color-line: #26262c;
+  --color-surface: #1a1a20;
+  --color-accent: #8f82ff;
+  --color-accent-fg: #0f0f12;
+  --color-accent-soft: #1c1a33;
 }
 
 html,
@@ -43,6 +55,19 @@ body {
 
 ::selection {
   background: var(--color-accent-soft);
+}
+
+/* streaming caret */
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+.caret::after {
+  content: "▍";
+  margin-left: 1px;
+  color: var(--color-accent);
+  animation: blink 1s step-end infinite;
 }
 
 /* ── assistant markdown rhythm (readability) ── */
@@ -83,6 +108,20 @@ body {
   background: var(--color-surface);
   padding: 0.1em 0.36em;
   border-radius: 5px;
+}
+.prose-chat pre {
+  background: #0d1117;
+  color: #e6edf3;
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  overflow-x: auto;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.prose-chat pre code {
+  background: transparent;
+  padding: 0;
+  font-size: inherit;
 }
 .prose-chat a {
   color: var(--color-accent);

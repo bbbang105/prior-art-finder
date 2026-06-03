@@ -1,4 +1,5 @@
 import "./globals.css";
+import "highlight.js/styles/github-dark.css";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -14,13 +15,19 @@ export const metadata: Metadata = {
   },
 };
 
+// Apply the saved theme before paint (no flash).
+const themeScript = `try{var t=localStorage.getItem('hippo-theme');if(t==='dark'||t==='light')document.documentElement.classList.add(t)}catch(e){}`;
+
 export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
-    <html lang="ko">
+    <html lang="ko" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body>{children}</body>
     </html>
   );
