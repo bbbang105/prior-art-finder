@@ -39,13 +39,13 @@ core (search engine)  ──┬──►  CLI            (terminal / Claude Code
 ## Quickstart
 
 ```bash
-npm install
+pnpm install
 cp .env.example .env.local      # set VAULT_PATH + a provider (below)
-npm run dev                     # http://localhost:3000  (chat web)
+pnpm dev                     # http://localhost:3000  (chat web)
 
 # or straight from the terminal:
-npm run search "how did I implement push notifications" -- --limit=5
-npm test                        # core unit tests
+pnpm run find "how did I implement push notifications" --limit=5
+pnpm test                        # core unit tests
 ```
 
 ### Provider — Anthropic API **or** AWS Bedrock

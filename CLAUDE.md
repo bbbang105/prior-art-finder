@@ -29,12 +29,12 @@
 ## 빌드 및 실행
 
 ```bash
-npm install
+pnpm install
 cp .env.example .env.local   # ANTHROPIC_API_KEY, VAULT_PATH
-npm run dev                  # 웹 (http://localhost:3000)
-npm run build                # 프로덕션 빌드
-npm test                     # 코어 단위테스트 (vitest)
-npm run search "<query>" -- --limit=5   # CLI
+pnpm dev                  # 웹 (http://localhost:3000)
+pnpm build                # 프로덕션 빌드
+pnpm test                     # 코어 단위테스트 (vitest)
+pnpm run find "<query>" --limit=5   # CLI
 ```
 
 ---
@@ -51,7 +51,7 @@ docs/        # specs · plans · mockup
 
 ## 작업 규칙
 
-- **코어 변경 = TDD.** `tests/`의 실패 테스트 먼저 → 구현 → 통과 → 커밋. `npm test` 항상 초록 유지.
+- **코어 변경 = TDD.** `tests/`의 실패 테스트 먼저 → 구현 → 통과 → 커밋. `pnpm test` 항상 초록 유지.
 - **합성(LLM)은 코어에 넣지 않는다.** 코어는 순수 검색만. 합성은 `src/app/api/chat`에서.
 - **시크릿 금지.** `ANTHROPIC_API_KEY`는 서버 전용(`.env.local`, gitignore). 클라이언트로 노출 금지.
 - **vault 내용 커밋 금지.** vault는 런타임에 `VAULT_PATH`로만 읽는다.
