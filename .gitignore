@@ -1,0 +1,17 @@
+# dependencies
+node_modules
+
+# build output
+dist
+.next
+out
+*.tsbuildinfo
+next-env.d.ts
+
+# env (keep .env.example tracked)
+.env
+.env.local
+.env.*.local
+
+# misc
+.DS_Store
