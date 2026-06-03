@@ -40,11 +40,18 @@ export default function Page() {
 
   return (
     <main className="mx-auto flex h-dvh max-w-3xl flex-col px-4">
+      <header className="flex items-center gap-2 py-4">
+        <HippoMark size={26} />
+        <span className="text-[15px] font-semibold tracking-tight">Hippo</span>
+      </header>
       {empty ? (
         <section className="flex flex-1 flex-col items-center justify-center text-center">
-          <h1 className="text-3xl font-semibold tracking-tight">기억</h1>
-          <p className="mt-3 max-w-md text-sm text-neutral-500 dark:text-neutral-400">
-            이미 풀었던 걸 다시 찾아요. 내 노트와 대화하듯 물어보세요.
+          <HippoMark size={56} />
+          <h1 className="mt-5 text-2xl font-semibold tracking-tight">
+            무엇을 찾고 있나요?
+          </h1>
+          <p className="mt-2 max-w-md text-sm text-neutral-500 dark:text-neutral-400">
+            이미 풀었던 걸 Hippo가 내 노트에서 찾아줘요.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-2">
             {EXAMPLES.map((ex) => (
@@ -190,6 +197,25 @@ function SearchStep({
         </ul>
       )}
     </div>
+  );
+}
+
+function HippoMark({ size = 28 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
+      <rect width="64" height="64" rx="15" fill="#0a0a0a" className="dark:fill-white" />
+      <g className="fill-white dark:fill-[#0a0a0a]">
+        <circle cx="23" cy="21" r="4.5" />
+        <circle cx="41" cy="21" r="4.5" />
+        <rect x="15" y="21" width="34" height="27" rx="13.5" />
+      </g>
+      <g className="fill-[#0a0a0a] dark:fill-white">
+        <circle cx="27" cy="30.5" r="2.3" />
+        <circle cx="37" cy="30.5" r="2.3" />
+        <ellipse cx="28" cy="41" rx="2.1" ry="2.7" />
+        <ellipse cx="36" cy="41" rx="2.1" ry="2.7" />
+      </g>
+    </svg>
   );
 }
 

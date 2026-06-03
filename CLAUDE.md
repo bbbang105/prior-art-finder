@@ -6,7 +6,7 @@
 
 ## 프로젝트 개요
 
-**Prior-Art Finder** — 내 Obsidian vault(과거 PR·트러블슈팅·설계 노트)를 키워드(BM25)로 검색하고, 상위 노트를 LLM이 "이렇게 했었음 → 함정 → 출처"로 합성해 돌려주는 도구.
+**Hippo** — 내 Obsidian vault(과거 PR·트러블슈팅·설계 노트)를 키워드(BM25)로 검색하고, 상위 노트를 LLM이 "이렇게 했었음 → 함정 → 출처"로 합성해 돌려주는 도구.
 
 핵심 설계: **순수 검색 코어(LLM 없음) + 얇은 어댑터(CLI·Web)**. 코어는 결정적이라 단위테스트로 검증하고, 합성(LLM 호출)은 항상 엣지(웹의 `/api/chat`)에서만 한다.
 
@@ -43,7 +43,7 @@ pnpm run find "<query>" --limit=5   # CLI
 
 ```
 src/core/    # 검색 엔진 (수정 시 반드시 테스트). types · loadVault · search
-src/cli/     # prior-art.ts — JSON 출력 CLI
+src/cli/     # hippo.ts — JSON 출력 CLI
 src/app/     # Next.js: page.tsx(챗 UI) · api/chat/route.ts(검색+합성)
 tests/       # vitest + fixtures/vault (미니 vault)
 docs/        # specs · plans · mockup

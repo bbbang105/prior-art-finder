@@ -1,34 +1,34 @@
-# Prior-Art Finder — Phase 1 Implementation Plan
+# Hippo — Phase 1 Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build a keyword search engine over the Obsidian vault that, given a dev problem, returns ranked prior-art notes (PRs/docs/troubleshooting) with citations — usable from Claude Code via a `/prior-art` skill.
+**Goal:** Build a keyword search engine over the Obsidian vault that, given a dev problem, returns ranked hippo notes (PRs/docs/troubleshooting) with citations — usable from Claude Code via a `/hippo` skill.
 
 **Architecture:** Pure TS core (`loadVault` → `search` via MiniSearch BM25) reading vault `.md` directly. A thin Node CLI exposes JSON results. A Claude Code skill drives the CLI (with query expansion) and synthesizes the answer. No embeddings, no external API, no DB. Web shell is Phase 2 (out of scope).
 
 **Tech Stack:** TypeScript, Node ≥20, vitest, fast-glob, gray-matter, minisearch, tsx.
 
-**Spec:** `docs/specs/2026-06-03-prior-art-finder-design.md`
+**Spec:** `docs/specs/2026-06-03-hippo-design.md`
 
 ---
 
 ## File Structure
 
 ```
-~/Desktop/prior-art-finder/
+~/Desktop/hippo/
 ├── package.json            # deps, scripts
 ├── tsconfig.json
 ├── vitest.config.ts
 ├── src/core/types.ts       # Doc, Hit, Filters
 ├── src/core/loadVault.ts   # vault .md → Doc[] (parse + exclusion rules)
 ├── src/core/search.ts      # buildIndex + search (MiniSearch BM25 + filters + snippet)
-├── src/cli/prior-art.ts    # arg parse → JSON Hit[] to stdout
+├── src/cli/hippo.ts    # arg parse → JSON Hit[] to stdout
 ├── tests/fixtures/vault/    # mini vault for deterministic tests
 ├── tests/loadVault.test.ts
 └── tests/search.test.ts
 ```
 
-Claude Code skill (outside project): `~/.claude/skills/prior-art/SKILL.md`
+Claude Code skill (outside project): `~/.claude/skills/hippo/SKILL.md`
 
 ---
 
@@ -40,7 +40,7 @@ Claude Code skill (outside project): `~/.claude/skills/prior-art/SKILL.md`
 - [ ] **Step 1: Init project and git**
 
 ```bash
-cd ~/Desktop/prior-art-finder
+cd ~/Desktop/hippo
 git init
 npm init -y
 npm pkg set type="module"
@@ -77,7 +77,7 @@ export default defineConfig({ test: { include: ['tests/**/*.test.ts'] } });
 
 ```bash
 npm pkg set scripts.test="vitest run"
-npm pkg set scripts.search="tsx src/cli/prior-art.ts"
+npm pkg set scripts.search="tsx src/cli/hippo.ts"
 ```
 
 - [ ] **Step 5: Commit**
@@ -85,7 +85,7 @@ npm pkg set scripts.search="tsx src/cli/prior-art.ts"
 ```bash
 printf "node_modules\ndist\n" > .gitignore
 git add .gitignore package.json package-lock.json tsconfig.json vitest.config.ts
-git commit -m "chore: scaffold prior-art-finder (ts, vitest, deps)"
+git commit -m "chore: scaffold hippo (ts, vitest, deps)"
 ```
 
 ---
@@ -402,9 +402,9 @@ git commit -m "feat(core): BM25 search with domain/kind filters and snippet"
 ## Task 4: CLI
 
 **Files:**
-- Create: `src/cli/prior-art.ts`
+- Create: `src/cli/hippo.ts`
 
-- [ ] **Step 1: Write `src/cli/prior-art.ts`**
+- [ ] **Step 1: Write `src/cli/hippo.ts`**
 
 ```ts
 import os from 'node:os';
@@ -429,7 +429,7 @@ function parseArgs(argv: string[]): { query: string; filters: Filters } {
 function main() {
   const { query, filters } = parseArgs(process.argv.slice(2));
   if (!query.trim()) {
-    console.error('usage: prior-art "<query>" [--exclude-domain=X] [--include-kind=pr] [--limit=N]');
+    console.error('usage: hippo "<query>" [--exclude-domain=X] [--include-kind=pr] [--limit=N]');
     process.exit(1);
   }
   const vaultPath = process.env.VAULT_PATH || path.join(os.homedir(), 'Documents', 'Obsidian Vault');
@@ -446,15 +446,15 @@ main();
 
 Run:
 ```bash
-VAULT_PATH=tests/fixtures/vault npx tsx src/cli/prior-art.ts "fcm push" --exclude-domain=MyApp
+VAULT_PATH=tests/fixtures/vault npx tsx src/cli/hippo.ts "fcm push" --exclude-domain=MyApp
 ```
 Expected: JSON with `hits[0].path` containing `PR-66`, and no MyApp entries.
 
 - [ ] **Step 3: Commit**
 
 ```bash
-git add src/cli/prior-art.ts
-git commit -m "feat(cli): prior-art CLI emits ranked JSON hits"
+git add src/cli/hippo.ts
+git commit -m "feat(cli): hippo CLI emits ranked JSON hits"
 ```
 
 ---
@@ -462,21 +462,21 @@ git commit -m "feat(cli): prior-art CLI emits ranked JSON hits"
 ## Task 5: Claude Code skill
 
 **Files:**
-- Create: `~/.claude/skills/prior-art/SKILL.md`
+- Create: `~/.claude/skills/hippo/SKILL.md`
 
 - [ ] **Step 1: Write the skill**
 
 ```markdown
 ---
-name: prior-art
-description: 내가 과거 프로젝트(ProjectA·ProjectC·ProjectB 등)에서 이미 푼 해법을 Obsidian vault에서 검색해, 현재(주로 MyApp) 개발 문제에 출처와 함께 답한다. 수동 호출 전용. 사용법 `/prior-art <문제/질문>`.
+name: hippo
+description: 내가 과거 프로젝트(ProjectA·ProjectC·ProjectB 등)에서 이미 푼 해법을 Obsidian vault에서 검색해, 현재(주로 MyApp) 개발 문제에 출처와 함께 답한다. 수동 호출 전용. 사용법 `/hippo <문제/질문>`.
 ---
 
-# prior-art
+# hippo
 
 현재 개발 문제에 대해 vault에 쌓인 과거 해법(PR·트러블슈팅·plan/spec)을 찾아 "이렇게 했음 + 함정 + 출처"로 답한다.
 
-도구 경로: `~/Desktop/prior-art-finder` (검색 코어/CLI)
+도구 경로: `~/Desktop/hippo` (검색 코어/CLI)
 vault: `~/Documents/Obsidian Vault` (env `VAULT_PATH` 기본값)
 
 ## 동작
@@ -484,7 +484,7 @@ vault: `~/Documents/Obsidian Vault` (env `VAULT_PATH` 기본값)
 1. **쿼리 확장**: 사용자 문제를 키워드로 펼친다 (동의어 포함). 예: "FCM 푸시" → `FCM 푸시 알림 push firebase notification`.
 2. **검색 실행** (Bash):
    ```bash
-   cd ~/Desktop/prior-art-finder && npx tsx src/cli/prior-art.ts "<확장 키워드>" --exclude-domain=MyApp --limit=8
+   cd ~/Desktop/hippo && npx tsx src/cli/hippo.ts "<확장 키워드>" --exclude-domain=MyApp --limit=8
    ```
    기본 `--exclude-domain=MyApp` (과거 프로젝트만). 특정 도메인만 보려면 `--include-domain=ProjectA`, 종류는 `--include-kind=pr`.
 3. **본문 확인**: 상위 결과 노트 본문을 Obsidian CLI로 읽는다:
@@ -502,16 +502,16 @@ vault: `~/Documents/Obsidian Vault` (env `VAULT_PATH` 기본값)
 
 - [ ] **Step 2: Manual verification**
 
-In a new Claude Code session, run `/prior-art "FCM 푸시 붙이려는데 전에 어떻게 했지"`.
+In a new Claude Code session, run `/hippo "FCM 푸시 붙이려는데 전에 어떻게 했지"`.
 Expected: skill runs the CLI, finds ProjectA PR-66/51/52-style notes, synthesizes how-to + 함정 + 출처.
 
 - [ ] **Step 3: Commit (project README note)**
 
 ```bash
-cd ~/Desktop/prior-art-finder
-printf '# Prior-Art Finder\n\nKeyword search over my Obsidian vault for past solutions.\nUsed from Claude Code via the `prior-art` skill. See docs/specs and docs/plans.\n' > README.md
+cd ~/Desktop/hippo
+printf '# Hippo\n\nKeyword search over my Obsidian vault for past solutions.\nUsed from Claude Code via the `hippo` skill. See docs/specs and docs/plans.\n' > README.md
 git add README.md
-git commit -m "docs: README + prior-art Claude Code skill (skill lives in ~/.claude/skills)"
+git commit -m "docs: README + hippo Claude Code skill (skill lives in ~/.claude/skills)"
 ```
 
 ---

@@ -70,7 +70,7 @@ export async function POST(req: Request) {
     ? `bedrock:${process.env.BEDROCK_MODEL_ID ?? "us.anthropic.claude-haiku-4-5-20251001-v1:0"}`
     : `anthropic:${process.env.ANTHROPIC_MODEL ?? "claude-haiku-4-5-20251001"}`;
   console.info(
-    `\n[prior-art] ▶ request · model=${modelLabel} · vault=${docs.length} notes · indexed in ${Date.now() - t0}ms`,
+    `\n[hippo] ▶ request · model=${modelLabel} · vault=${docs.length} notes · indexed in ${Date.now() - t0}ms`,
   );
 
   // The model-driven search tool: it expands the question into keywords itself
@@ -95,11 +95,11 @@ export async function POST(req: Request) {
           mode = "hybrid";
         } catch (e) {
           console.warn(
-            `[prior-art]   semantic search unavailable (keyword only): ${(e as Error).message}`,
+            `[hippo]   semantic search unavailable (keyword only): ${(e as Error).message}`,
           );
         }
       }
-      console.info(`[prior-art]   🔎 searchVault("${query}") [${mode}] → ${hits.length} hits`);
+      console.info(`[hippo]   🔎 searchVault("${query}") [${mode}] → ${hits.length} hits`);
       hits.forEach((h, i) =>
         console.info(
           `  [${i + 1}] ${h.score.toFixed(3).padStart(6)}  ${h.domain ?? "-"}/${h.kind ?? "-"}  ${h.path}`,
@@ -137,7 +137,7 @@ export async function POST(req: Request) {
     stopWhen: stepCountIs(MAX_STEPS),
     onFinish({ usage, finishReason }) {
       console.info(
-        `[prior-art] ✓ done · ${finishReason} · tokens in/out=${usage?.inputTokens ?? "?"}/${usage?.outputTokens ?? "?"} · ${Date.now() - t0}ms total\n`,
+        `[hippo] ✓ done · ${finishReason} · tokens in/out=${usage?.inputTokens ?? "?"}/${usage?.outputTokens ?? "?"} · ${Date.now() - t0}ms total\n`,
       );
     },
   });

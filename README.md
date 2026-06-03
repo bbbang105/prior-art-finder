@@ -1,4 +1,4 @@
-<h1 align="center">Prior-Art Finder</h1>
+<h1 align="center">Hippo</h1>
 
 <p align="center">
   <b>Find what you've already solved.</b><br/>
@@ -23,7 +23,7 @@
 
 A solo developer keeps re-solving problems they've **already solved** in past projects (push notifications, OAuth, CI/CD, OG images …). The answers live in your Obsidian vault as PR summaries and troubleshooting notes — but you can't get them out unless you remember the exact path.
 
-Prior-Art Finder **searches that vault with keyword ranking (BM25)** and has an **LLM synthesize the top notes into "here's how I did it → gotchas → sources."**
+Hippo **searches that vault with keyword ranking (BM25)** and has an **LLM synthesize the top notes into "here's how I did it → gotchas → sources."**
 
 ## Architecture
 
@@ -33,7 +33,7 @@ core (search engine)  ──┬──►  CLI            (terminal / Claude Code
 ```
 
 - **core** — reads vault `.md`, parses frontmatter (`domain` / `kind`) + body into a MiniSearch index. Pure, deterministic, LLM-free.
-- **CLI** — `tsx src/cli/prior-art.ts "<query>"` → ranked JSON.
+- **CLI** — `tsx src/cli/hippo.ts "<query>"` → ranked JSON.
 - **Web** — a black-and-white, ChatGPT/Vercel-style chat. The server retrieves notes and streams a cited (`[[path]]`) answer.
 
 ## Quickstart
@@ -78,7 +78,7 @@ Keys/credentials are read **server-side only** and are never committed.
 ```
 src/
   core/        # types · loadVault · search   (search engine)
-  cli/         # prior-art.ts                 (JSON CLI)
+  cli/         # hippo.ts                 (JSON CLI)
   app/         # Next.js App Router (chat UI + /api/chat)
 tests/         # vitest (fixture mini-vault)
 docs/          # design, implementation plan, mockup

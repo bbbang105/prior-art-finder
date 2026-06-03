@@ -1,5 +1,5 @@
 {
-  "name": "prior-art-finder",
+  "name": "hippo",
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
@@ -11,7 +11,7 @@
     "build": "next build",
     "start": "next start",
     "test": "vitest run",
-    "find": "tsx src/cli/prior-art.ts",
+    "find": "tsx src/cli/hippo.ts",
     "embed": "tsx --env-file=.env.local src/embed/index-vault.ts"
   },
   "keywords": [],
@@ -41,6 +41,7 @@
     "@types/react": "^19.2.16",
     "@types/react-dom": "^19.2.3",
     "postcss": "^8.5.15",
+    "sharp": "^0.34.5",
     "tailwindcss": "^4.3.0",
     "tsx": "^4.22.4",
     "typescript": "^6.0.3",

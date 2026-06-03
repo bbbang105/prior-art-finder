@@ -1,4 +1,4 @@
-# Prior-Art Finder — 설계 문서
+# Hippo — 설계 문서
 
 - 작성일: 2026-06-03
 - 상태: 설계 승인 (구현 플랜 대기)
@@ -45,14 +45,14 @@ vault는 2026-06-03 LLM-wiki로 구조화됨 — 1,400여 노트에 `domain`/`ki
 ## 4. 아키텍처 (접근법 B: 코드 코어 + 얇은 어댑터)
 
 ```
-~/Desktop/prior-art-finder/
+~/Desktop/hippo/
 ├── core/                 # 순수 검색 라이브러리 (LLM 없음, 결정적)
 │   ├── loadVault.ts        # vault .md → Doc[] (frontmatter + body 파싱, 제외 규칙)
 │   ├── search.ts           # search(query, filters) → Hit[]  (minisearch BM25)
 │   ├── types.ts            # Doc, Hit, Filters
 │   └── *.test.ts           # 픽스처 미니 vault 단위테스트
 ├── cli/
-│   └── prior-art.ts        # node 진입점 → JSON 결과 (CC 스킬이 호출)
+│   └── hippo.ts        # node 진입점 → JSON 결과 (CC 스킬이 호출)
 ├── web/                  # Next.js (Phase 2 알파)
 └── package.json
 ```
@@ -64,9 +64,9 @@ vault는 2026-06-03 LLM-wiki로 구조화됨 — 1,400여 노트에 `domain`/`ki
 ## 5. 데이터 흐름
 
 **Claude Code 경로 (Phase 1, 주력)**
-1. MyApp 작업 중 `/prior-art "FCM 푸시 전에 어떻게 했지"` (또는 Claude에게 질문).
+1. MyApp 작업 중 `/hippo "FCM 푸시 전에 어떻게 했지"` (또는 Claude에게 질문).
 2. Claude가 쿼리 확장 → `[FCM, 푸시, 알림, push, firebase, notification]`.
-3. 스킬이 `node cli/prior-art.ts "FCM 푸시 알림 firebase push" --exclude-domain=MyApp --limit=8` 실행.
+3. 스킬이 `node cli/hippo.ts "FCM 푸시 알림 firebase push" --exclude-domain=MyApp --limit=8` 실행.
 4. 코어: vault 인덱스 검색 → top N JSON `{path,title,domain,kind,score,snippet}`.
 5. Claude가 top 노트 본문을 Obsidian CLI(`obsidian read`)로 읽어 → "이렇게 했음 + 함정 + `[[출처]]`" 합성.
 
@@ -88,15 +88,15 @@ vault는 2026-06-03 LLM-wiki로 구조화됨 — 1,400여 노트에 `domain`/`ki
 - 필터: `excludeDomain?`, `includeDomain?`, `includeKind?`, `limit=8`.
 - 각 Hit: `{ path, title, domain, kind, score, snippet }`. snippet = 첫 매칭 텀 주변 ±1~2줄.
 
-### `cli/prior-art.ts`
-- 실행: `tsx cli/prior-art.ts "<query>" [--exclude-domain=X] [--include-kind=pr] [--limit=N]` → stdout JSON(Hit[]). (`tsx`로 빌드 없이 실행; 배포 시 `tsc` 컴파일 후 `node dist/...`.)
+### `cli/hippo.ts`
+- 실행: `tsx cli/hippo.ts "<query>" [--exclude-domain=X] [--include-kind=pr] [--limit=N]` → stdout JSON(Hit[]). (`tsx`로 빌드 없이 실행; 배포 시 `tsc` 컴파일 후 `node dist/...`.)
 - vault 경로는 `VAULT_PATH` env 또는 기본값(`~/Documents/Obsidian Vault`).
 - 매 호출 시 vault 재로드(1,400개 ~순식간). 캐시 무효화는 v2.
 
-## 7. Claude Code 스킬 (`prior-art`)
+## 7. Claude Code 스킬 (`hippo`)
 
-- 수동 호출 전용. `/prior-art <질문>`.
-- 동작: ① 질문을 키워드로 확장 ② `node cli/prior-art.ts` 호출 ③ top 노트 본문 Obsidian CLI로 read ④ "이렇게 했음 + 함정 + 출처" 한국어 합성. 기본 `--exclude-domain=MyApp`.
+- 수동 호출 전용. `/hippo <질문>`.
+- 동작: ① 질문을 키워드로 확장 ② `node cli/hippo.ts` 호출 ③ top 노트 본문 Obsidian CLI로 read ④ "이렇게 했음 + 함정 + 출처" 한국어 합성. 기본 `--exclude-domain=MyApp`.
 - Obsidian 미실행 시 본문 read 실패 → snippet만으로 합성 + 안내.
 
 ## 8. 에러 처리
