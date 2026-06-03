@@ -61,10 +61,12 @@ export async function POST(req: Request) {
 
   let messages: UIMessage[];
   let sessionId: string | undefined;
+  let filters: { excludeDomain?: string; includeDomain?: string; includeKind?: string } = {};
   try {
     const body = await req.json();
     messages = body.messages;
     sessionId = typeof body.sessionId === "string" ? body.sessionId : undefined;
+    if (body.filters && typeof body.filters === "object") filters = body.filters;
     if (!Array.isArray(messages)) throw new Error("messages must be an array");
   } catch {
     return new Response("잘못된 요청입니다.", { status: 400 });
@@ -107,12 +109,12 @@ export async function POST(req: Request) {
         .describe("공백으로 구분한 검색 키워드 (동의어 포함 권장)"),
     }),
     execute: async ({ query }) => {
-      const keyword = search(idx, query, { limit: TOP_K * 2 });
+      const keyword = search(idx, query, { ...filters, limit: TOP_K * 2 });
       let hits = keyword.slice(0, TOP_K);
       let mode = "bm25";
       if (useSemantic) {
         try {
-          const sem = await semanticSearch(query, TOP_K * 2);
+          const sem = await semanticSearch(query, TOP_K * 2, filters);
           hits = rrf([keyword, sem], TOP_K); // keyword + vector fusion
           mode = "hybrid";
         } catch (e) {

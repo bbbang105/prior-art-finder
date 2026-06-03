@@ -1,17 +1,38 @@
 import { db } from "@/db";
 import { embed, toVectorLiteral } from "@/embed/ollama";
-import type { Hit } from "@/core/types";
+import type { Hit, Filters } from "@/core/types";
 
 /** Semantic search over pgvector (cosine). Returns hits without snippet/body. */
-export async function semanticSearch(query: string, limit = 6): Promise<Hit[]> {
+export async function semanticSearch(
+  query: string,
+  limit = 6,
+  filters: Filters = {},
+): Promise<Hit[]> {
   const vec = toVectorLiteral(await embed(query));
+  const params: unknown[] = [vec];
+  const where: string[] = [];
+  if (filters.includeDomain) {
+    params.push(filters.includeDomain);
+    where.push(`domain = $${params.length}`);
+  }
+  if (filters.excludeDomain) {
+    params.push(filters.excludeDomain);
+    where.push(`(domain IS NULL OR domain <> $${params.length})`);
+  }
+  if (filters.includeKind) {
+    params.push(filters.includeKind);
+    where.push(`kind = $${params.length}`);
+  }
+  params.push(limit);
+  const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
   const { rows } = await db().query(
     `SELECT path, title, domain, kind,
             1 - (embedding <=> $1::vector) AS score
        FROM notes
+       ${whereSql}
       ORDER BY embedding <=> $1::vector
-      LIMIT $2`,
-    [vec, limit],
+      LIMIT $${params.length}`,
+    params,
   );
   return rows.map((r) => ({
     path: r.path as string,

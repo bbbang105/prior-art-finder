@@ -34,6 +34,12 @@ export default function Page() {
   const [sessions, setSessions] = useState<SessionMeta[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [facets, setFacets] = useState<{ domains: string[]; kinds: string[] }>({
+    domains: [],
+    kinds: [],
+  });
+  const [filters, setFilters] = useState<{ includeDomain?: string; includeKind?: string }>({});
+  const [recent, setRecent] = useState<{ title: string; url: string }[]>([]);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -73,6 +79,26 @@ export default function Page() {
     return () => window.removeEventListener("keydown", h);
   }, []);
 
+  // Facets (filter options) + recent notes for the empty state.
+  useEffect(() => {
+    fetch("/api/facets")
+      .then((r) => r.json())
+      .then((d) => setFacets({ domains: d.domains ?? [], kinds: d.kinds ?? [] }))
+      .catch(() => {});
+    fetch("/api/recent")
+      .then((r) => r.json())
+      .then((d) => setRecent(d.notes ?? []))
+      .catch(() => {});
+  }, []);
+
+  // Auto-grow the input textarea up to a max height.
+  useEffect(() => {
+    const ta = inputRef.current;
+    if (!ta) return;
+    ta.style.height = "auto";
+    ta.style.height = `${Math.min(ta.scrollHeight, 200)}px`;
+  }, [input]);
+
   async function loadSession(id: string) {
     setActiveId(id);
     setSidebarOpen(false);
@@ -108,7 +134,7 @@ export default function Page() {
       id = (await r.json()).session.id as string;
       setActiveId(id);
     }
-    sendMessage({ text: t }, { body: { sessionId: id } });
+    sendMessage({ text: t }, { body: { sessionId: id, filters } });
     setInput("");
     refreshSessions();
   }
@@ -175,6 +201,23 @@ export default function Page() {
                   </button>
                 ))}
               </div>
+              {recent.length > 0 && (
+                <div className="mt-10 w-full max-w-xl">
+                  <p className="mb-2 text-xs text-faint">최근 노트</p>
+                  <div className="flex flex-wrap justify-center gap-1.5">
+                    {recent.map((n) => (
+                      <a
+                        key={n.url}
+                        href={n.url}
+                        title="Obsidian에서 열기"
+                        className="max-w-[220px] truncate rounded-full border border-line px-3 py-1 text-xs text-muted transition hover:border-accent/60 hover:text-accent"
+                      >
+                        {n.title}
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
             </section>
           ) : (
             <section className="flex-1 space-y-5 overflow-y-auto py-6">
@@ -238,6 +281,48 @@ export default function Page() {
                 </button>
               </div>
             )}
+            {(facets.domains.length > 0 || facets.kinds.length > 0) && (
+              <div className="mb-2 flex flex-wrap items-center gap-1.5 text-xs">
+                <span className="text-faint">필터</span>
+                <select
+                  value={filters.includeDomain ?? ""}
+                  onChange={(e) =>
+                    setFilters((f) => ({ ...f, includeDomain: e.target.value || undefined }))
+                  }
+                  className="rounded-md border border-line bg-bg px-2 py-1 text-muted outline-none"
+                >
+                  <option value="">도메인 전체</option>
+                  {facets.domains.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={filters.includeKind ?? ""}
+                  onChange={(e) =>
+                    setFilters((f) => ({ ...f, includeKind: e.target.value || undefined }))
+                  }
+                  className="rounded-md border border-line bg-bg px-2 py-1 text-muted outline-none"
+                >
+                  <option value="">종류 전체</option>
+                  {facets.kinds.map((k) => (
+                    <option key={k} value={k}>
+                      {k}
+                    </option>
+                  ))}
+                </select>
+                {(filters.includeDomain || filters.includeKind) && (
+                  <button
+                    type="button"
+                    onClick={() => setFilters({})}
+                    className="text-accent"
+                  >
+                    초기화
+                  </button>
+                )}
+              </div>
+            )}
             <div className="flex items-end gap-2 rounded-2xl border border-line bg-surface/30 px-3 py-2 transition focus-within:border-accent/70 focus-within:ring-4 focus-within:ring-accent/10">
               <textarea
                 ref={inputRef}
@@ -252,7 +337,7 @@ export default function Page() {
                 rows={1}
                 placeholder="무엇을 찾고 있나요?  (⌘K)"
                 aria-label="질문 입력"
-                className="max-h-40 flex-1 resize-none bg-transparent py-1.5 text-[15px] outline-none placeholder:text-faint"
+                className="max-h-[200px] flex-1 resize-none overflow-y-auto bg-transparent py-1.5 text-[15px] outline-none placeholder:text-faint"
               />
               <button
                 type="submit"
