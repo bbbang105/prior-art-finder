@@ -4,22 +4,26 @@ import { fromNodeProviderChain } from "@aws-sdk/credential-providers";
 import {
   streamText,
   convertToModelMessages,
+  tool,
+  stepCountIs,
   type LanguageModel,
   type UIMessage,
 } from "ai";
+import { z } from "zod";
 import { loadVault } from "@/core/loadVault";
 import { buildIndex, search } from "@/core/search";
 
 // Node runtime: the retrieval layer reads the vault from the filesystem.
 export const runtime = "nodejs";
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 const TOP_K = 6;
-const BODY_CHARS = 1500;
+const BODY_CHARS = 1200;
+const MAX_STEPS = 5;
 const useBedrock = process.env.USE_BEDROCK === "1";
 
-// Provider: AWS Bedrock (resolves credentials via the AWS node provider chain —
-// honors AWS_PROFILE / env / SSO / role) or the Anthropic API.
+// Provider: AWS Bedrock (AWS node credential chain — honors AWS_PROFILE / env /
+// SSO / role) or the Anthropic API.
 function chatModel(): LanguageModel {
   if (useBedrock) {
     const bedrock = createAmazonBedrock({
@@ -32,16 +36,6 @@ function chatModel(): LanguageModel {
     );
   }
   return anthropic(process.env.ANTHROPIC_MODEL ?? "claude-haiku-4-5-20251001");
-}
-
-function lastUserText(messages: UIMessage[]): string {
-  const last = [...messages].reverse().find((m) => m.role === "user");
-  if (!last) return "";
-  return last.parts
-    .filter((p): p is { type: "text"; text: string } => p.type === "text")
-    .map((p) => p.text)
-    .join(" ")
-    .trim();
 }
 
 export async function POST(req: Request) {
@@ -65,58 +59,66 @@ export async function POST(req: Request) {
     return new Response("잘못된 요청입니다.", { status: 400 });
   }
 
-  const query = lastUserText(messages);
+  // Build the index once per request; the search tool reuses it across steps.
   const t0 = Date.now();
   const docs = loadVault(vaultPath);
   const idx = buildIndex(docs);
-  const hits = query ? search(idx, query, { limit: TOP_K }) : [];
   const byPath = new Map(docs.map((d) => [d.path, d]));
   const modelLabel = useBedrock
     ? `bedrock:${process.env.BEDROCK_MODEL_ID ?? "us.anthropic.claude-haiku-4-5-20251001-v1:0"}`
     : `anthropic:${process.env.ANTHROPIC_MODEL ?? "claude-haiku-4-5-20251001"}`;
-
-  // ── server-side trace (printed in the `pnpm dev` terminal) ──
-  console.info(`\n[prior-art] ▶ query: "${query}"`);
   console.info(
-    `[prior-art]   model=${modelLabel} · vault=${docs.length} notes · BM25 retrieved in ${Date.now() - t0}ms`,
+    `\n[prior-art] ▶ request · model=${modelLabel} · vault=${docs.length} notes · indexed in ${Date.now() - t0}ms`,
   );
-  console.info(`[prior-art]   hits (${hits.length}) → sent to LLM as context:`);
-  hits.forEach((h, i) =>
-    console.info(
-      `  [${i + 1}] score=${h.score.toFixed(1).padStart(5)}  ${h.domain ?? "-"}/${h.kind ?? "-"}  ${h.path}`,
-    ),
-  );
-  if (!hits.length) console.info("  (no matching notes)");
 
-  const context = hits.length
-    ? hits
-        .map((h, i) => {
-          const body = (byPath.get(h.path)?.body ?? h.snippet).slice(0, BODY_CHARS);
-          return `### [${i + 1}] ${h.title}\n경로: ${h.path}\n도메인: ${h.domain ?? "-"} · 종류: ${h.kind ?? "-"}\n---\n${body}`;
-        })
-        .join("\n\n")
-    : "(관련 노트를 찾지 못했습니다.)";
+  // The model-driven search tool: it expands the question into keywords itself
+  // (query expansion), and may call this multiple times. Each call is surfaced
+  // to the UI as a "search step".
+  const searchVault = tool({
+    description:
+      "사용자의 Obsidian 노트를 키워드로 검색한다. 질문을 키워드(동의어·영문/한글 포함)로 펼쳐서 호출하고, 더 찾고 싶으면 다른 키워드로 여러 번 호출해도 된다.",
+    inputSchema: z.object({
+      query: z
+        .string()
+        .describe("공백으로 구분한 검색 키워드 (동의어 포함 권장)"),
+    }),
+    execute: async ({ query }) => {
+      const hits = search(idx, query, { limit: TOP_K });
+      console.info(`[prior-art]   🔎 searchVault("${query}") → ${hits.length} hits`);
+      hits.forEach((h, i) =>
+        console.info(
+          `  [${i + 1}] ${h.score.toFixed(1).padStart(5)}  ${h.domain ?? "-"}/${h.kind ?? "-"}  ${h.path}`,
+        ),
+      );
+      return {
+        query,
+        hits: hits.map((h) => ({
+          path: h.path,
+          title: h.title,
+          domain: h.domain,
+          kind: h.kind,
+          score: Math.round(h.score * 10) / 10,
+          excerpt: (byPath.get(h.path)?.body ?? h.snippet).slice(0, BODY_CHARS),
+        })),
+      };
+    },
+  });
 
   const system = [
     "너는 사용자가 자신이 과거에 직접 쓴 작업 노트(PR·트러블슈팅·설계 등)를 떠올리도록 돕는 비서다.",
-    "아래 '검색된 노트'에 있는 내용만 근거로 한국어로 답한다. 거기 없는 내용을 지어내지 마라.",
+    "반드시 먼저 `searchVault` 도구로 관련 노트를 검색한 뒤에 답한다. 질문을 키워드로 펼쳐(동의어·영문/한글) 검색하고, 결과가 부족하면 다른 키워드로 한두 번 더 검색한다.",
+    "검색으로 찾은 노트의 내용만 근거로 한국어로 답한다. 거기 없는 내용은 지어내지 마라.",
     "항상 출처를 [[경로]] 형식으로 인용한다.",
     "답변 구조: **이렇게 했었음** → **⚠ 함정**(있으면) → **📎 출처**.",
-    "관련 노트가 없으면 솔직히 '과거 기록을 못 찾았어요'라고 답한다.",
-    "",
-    "## 검색된 노트",
-    context,
+    "검색해도 관련 노트가 없으면 솔직히 '과거 기록을 못 찾았어요'라고 답한다.",
   ].join("\n");
-
-  // Set DEBUG_PROMPT=1 to dump the full prompt sent to the model.
-  if (process.env.DEBUG_PROMPT === "1") {
-    console.info(`\n[prior-art] ── system prompt (${system.length} chars) ──\n${system}\n[prior-art] ── end prompt ──\n`);
-  }
 
   const result = streamText({
     model: chatModel(),
     system,
     messages: await convertToModelMessages(messages),
+    tools: { searchVault },
+    stopWhen: stepCountIs(MAX_STEPS),
     onFinish({ usage, finishReason }) {
       console.info(
         `[prior-art] ✓ done · ${finishReason} · tokens in/out=${usage?.inputTokens ?? "?"}/${usage?.outputTokens ?? "?"} · ${Date.now() - t0}ms total\n`,

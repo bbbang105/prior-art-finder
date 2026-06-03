@@ -1,6 +1,7 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
+import { isToolUIPart } from "ai";
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 
@@ -10,12 +11,13 @@ const EXAMPLES = [
   "CI/CD 배포 파이프라인 어떻게 짰더라",
 ];
 
-function textOf(parts: { type: string; text?: string }[]): string {
-  return parts
-    .filter((p) => p.type === "text")
-    .map((p) => p.text ?? "")
-    .join("");
-}
+type Hit = {
+  path: string;
+  title: string;
+  domain: string | null;
+  kind: string | null;
+  score: number;
+};
 
 export default function Page() {
   const { messages, sendMessage, status, error } = useChat();
@@ -57,7 +59,7 @@ export default function Page() {
           </div>
         </section>
       ) : (
-        <section className="flex-1 space-y-6 overflow-y-auto py-8">
+        <section className="flex-1 space-y-5 overflow-y-auto py-8">
           {messages.map((m) => (
             <div
               key={m.id}
@@ -68,8 +70,20 @@ export default function Page() {
                   {textOf(m.parts)}
                 </div>
               ) : (
-                <div className="prose-chat max-w-[90%] text-[15px] leading-relaxed">
-                  <ReactMarkdown>{textOf(m.parts)}</ReactMarkdown>
+                <div className="w-full max-w-[92%] space-y-2.5">
+                  {m.parts.map((part, i) => {
+                    if (part.type === "text") {
+                      return (
+                        <div key={i} className="prose-chat text-[15px] leading-relaxed">
+                          <ReactMarkdown>{part.text}</ReactMarkdown>
+                        </div>
+                      );
+                    }
+                    if (isToolUIPart(part)) {
+                      return <SearchStep key={i} part={part} />;
+                    }
+                    return null;
+                  })}
                 </div>
               )}
             </div>
@@ -122,11 +136,68 @@ export default function Page() {
           </button>
         </div>
         <p className="mt-2 text-center text-xs text-neutral-400">
-          내 Obsidian 노트에서 찾아 출처와 함께 답합니다.
+          내 Obsidian 노트를 검색해 출처와 함께 답합니다.
         </p>
       </form>
     </main>
   );
+}
+
+/** Renders one searchVault tool call as a ChatGPT/Claude-style "search step". */
+function SearchStep({
+  part,
+}: {
+  part: { state: string; input?: unknown; output?: unknown };
+}) {
+  const query =
+    (part.input as { query?: string } | undefined)?.query ?? "";
+  const hits =
+    (part.output as { hits?: Hit[] } | undefined)?.hits ?? [];
+  const done = part.state === "output-available";
+
+  return (
+    <div className="rounded-xl border border-neutral-200 bg-neutral-50/60 px-3.5 py-2.5 text-[13px] dark:border-neutral-800 dark:bg-neutral-900/40">
+      <div className="flex items-center gap-1.5 text-neutral-500 dark:text-neutral-400">
+        <span>🔎</span>
+        <span className="font-medium">노트 검색</span>
+        {query && (
+          <code className="rounded bg-neutral-200/70 px-1.5 py-0.5 text-[12px] text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+            {query}
+          </code>
+        )}
+        {!done && <span className="text-neutral-400">…</span>}
+        {done && (
+          <span className="ml-auto text-[12px] text-neutral-400">
+            {hits.length}개 발견
+          </span>
+        )}
+      </div>
+      {done && hits.length > 0 && (
+        <ul className="mt-2 space-y-1">
+          {hits.map((h) => (
+            <li key={h.path} className="flex items-center gap-2 text-neutral-600 dark:text-neutral-400">
+              <span className="shrink-0 tabular-nums text-[11px] text-neutral-400">
+                {h.score.toFixed(1)}
+              </span>
+              {(h.domain || h.kind) && (
+                <span className="shrink-0 rounded bg-neutral-200/70 px-1.5 text-[11px] dark:bg-neutral-800">
+                  {[h.domain, h.kind].filter(Boolean).join("/")}
+                </span>
+              )}
+              <span className="truncate">{h.title}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function textOf(parts: { type: string; text?: string }[]): string {
+  return parts
+    .filter((p) => p.type === "text")
+    .map((p) => p.text ?? "")
+    .join("");
 }
 
 function Dot() {
