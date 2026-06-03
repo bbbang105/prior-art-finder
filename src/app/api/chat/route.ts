@@ -14,6 +14,7 @@ import path from "node:path";
 import { loadVault } from "@/core/loadVault";
 import { buildIndex, search } from "@/core/search";
 import { semanticSearch, rrf } from "@/retrieval/semantic";
+import { appendMessage, setTitleIfEmpty } from "@/server/sessions";
 
 /** Deep link that opens the note in the Obsidian app. */
 function obsidianUrl(vaultPath: string, relPath: string): string {
@@ -59,12 +60,27 @@ export async function POST(req: Request) {
   }
 
   let messages: UIMessage[];
+  let sessionId: string | undefined;
   try {
     const body = await req.json();
     messages = body.messages;
+    sessionId = typeof body.sessionId === "string" ? body.sessionId : undefined;
     if (!Array.isArray(messages)) throw new Error("messages must be an array");
   } catch {
     return new Response("잘못된 요청입니다.", { status: 400 });
+  }
+
+  // Persist the incoming user turn (the latest message) + derive a title.
+  if (sessionId) {
+    const lastUser = [...messages].reverse().find((m) => m.role === "user");
+    if (lastUser) {
+      await appendMessage(sessionId, "user", lastUser.parts);
+      const text = lastUser.parts
+        .filter((p): p is { type: "text"; text: string } => p.type === "text")
+        .map((p) => p.text)
+        .join(" ");
+      if (text.trim()) await setTitleIfEmpty(sessionId, text);
+    }
   }
 
   // Build the index once per request; the search tool reuses it across steps.
@@ -149,5 +165,12 @@ export async function POST(req: Request) {
     },
   });
 
-  return result.toUIMessageStreamResponse();
+  return result.toUIMessageStreamResponse({
+    originalMessages: messages,
+    onFinish: async ({ responseMessage }) => {
+      if (sessionId) {
+        await appendMessage(sessionId, "assistant", responseMessage.parts);
+      }
+    },
+  });
 }
