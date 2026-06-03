@@ -23,7 +23,7 @@ export function parseArgs(argv: string[]): { query: string; filters: Filters } {
 function main() {
   const { query, filters } = parseArgs(process.argv.slice(2));
   if (!query.trim()) {
-    console.error('usage: prior-art "<query>" [--exclude-domain=X] [--include-domain=X] [--include-kind=pr] [--limit=N]');
+    console.error('usage: hippo "<query>" [--exclude-domain=X] [--include-domain=X] [--include-kind=pr] [--limit=N]');
     process.exit(1);
   }
   const vaultPath = process.env.VAULT_PATH || path.join(os.homedir(), 'Documents', 'Obsidian Vault');
@@ -33,4 +33,4 @@ function main() {
   process.stdout.write(JSON.stringify({ query, vaultPath, loaded: docs.length, hits }, null, 2) + '\n');
 }
 
-if (process.argv[1] && /[\\/]prior-art(\.js|\.ts)?$/.test(process.argv[1])) main();
+if (process.argv[1] && /[\\/]hippo(\.js|\.ts)?$/.test(process.argv[1])) main();
