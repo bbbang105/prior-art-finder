@@ -3,7 +3,7 @@
 import { useChat } from "@ai-sdk/react";
 import { isToolUIPart } from "ai";
 import { useEffect, useRef, useState } from "react";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 
 const EXAMPLES = [
   "예전에 푸시 알림 어떻게 구현했지?",
@@ -17,10 +17,11 @@ type Hit = {
   domain: string | null;
   kind: string | null;
   score: number;
+  url?: string;
 };
 
 export default function Page() {
-  const { messages, sendMessage, status, error } = useChat();
+  const { messages, sendMessage, status, error, stop } = useChat();
   const [input, setInput] = useState("");
   const busy = status === "submitted" || status === "streaming";
   const endRef = useRef<HTMLDivElement>(null);
@@ -43,14 +44,16 @@ export default function Page() {
       <header className="flex items-center gap-2 py-4">
         <HippoMark size={26} />
         <span className="text-[15px] font-semibold tracking-tight">Hippo</span>
+        <span className="ml-auto text-xs text-faint">your notes, recalled</span>
       </header>
+
       {empty ? (
         <section className="flex flex-1 flex-col items-center justify-center text-center">
-          <HippoMark size={56} />
-          <h1 className="mt-5 text-2xl font-semibold tracking-tight">
+          <HippoMark size={60} />
+          <h1 className="mt-5 text-[26px] font-semibold tracking-tight">
             무엇을 찾고 있나요?
           </h1>
-          <p className="mt-2 max-w-md text-sm text-neutral-500 dark:text-neutral-400">
+          <p className="mt-2 max-w-md text-sm text-muted">
             이미 풀었던 걸 Hippo가 내 노트에서 찾아줘요.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-2">
@@ -58,7 +61,7 @@ export default function Page() {
               <button
                 key={ex}
                 onClick={() => submit(ex)}
-                className="rounded-full border border-neutral-200 px-3.5 py-1.5 text-sm text-neutral-600 transition hover:border-neutral-400 hover:text-neutral-900 dark:border-neutral-800 dark:text-neutral-400 dark:hover:border-neutral-600 dark:hover:text-neutral-100"
+                className="rounded-full border border-line bg-surface/40 px-3.5 py-1.5 text-sm text-muted transition hover:border-accent/60 hover:text-accent"
               >
                 {ex}
               </button>
@@ -66,25 +69,21 @@ export default function Page() {
           </div>
         </section>
       ) : (
-        <section className="flex-1 space-y-5 overflow-y-auto py-8">
+        <section className="flex-1 space-y-5 overflow-y-auto py-6">
           {messages.map((m) => (
             <div
               key={m.id}
               className={m.role === "user" ? "flex justify-end" : "flex justify-start"}
             >
               {m.role === "user" ? (
-                <div className="max-w-[80%] rounded-2xl bg-neutral-100 px-4 py-2.5 text-[15px] dark:bg-neutral-900">
+                <div className="max-w-[80%] rounded-2xl bg-surface px-4 py-2.5 text-[15px]">
                   {textOf(m.parts)}
                 </div>
               ) : (
                 <div className="w-full max-w-[92%] space-y-2.5">
                   {m.parts.map((part, i) => {
                     if (part.type === "text") {
-                      return (
-                        <div key={i} className="prose-chat text-[15px] leading-relaxed">
-                          <ReactMarkdown>{part.text}</ReactMarkdown>
-                        </div>
-                      );
+                      return <Answer key={i} text={part.text} />;
                     }
                     if (isToolUIPart(part)) {
                       return <SearchStep key={i} part={part} />;
@@ -96,14 +95,12 @@ export default function Page() {
             </div>
           ))}
           {status === "submitted" && (
-            <div className="flex justify-start">
-              <span className="inline-flex gap-1 text-neutral-400" aria-label="생각 중">
-                <Dot /> <Dot /> <Dot />
-              </span>
+            <div className="flex justify-start gap-1 text-faint" aria-label="생각 중">
+              <Dot /> <Dot /> <Dot />
             </div>
           )}
           {error && (
-            <p className="text-sm text-neutral-500">
+            <p className="text-sm text-muted">
               오류가 발생했어요. 키/설정을 확인하고 다시 시도해주세요.
             </p>
           )}
@@ -116,9 +113,20 @@ export default function Page() {
           e.preventDefault();
           submit(input);
         }}
-        className="sticky bottom-0 bg-white pb-6 pt-2 dark:bg-[#0a0a0a]"
+        className="sticky bottom-0 bg-bg pb-6 pt-2"
       >
-        <div className="flex items-end gap-2 rounded-2xl border border-neutral-200 px-3 py-2 focus-within:border-neutral-400 dark:border-neutral-800 dark:focus-within:border-neutral-600">
+        {busy && (
+          <div className="mb-2 flex justify-center">
+            <button
+              type="button"
+              onClick={stop}
+              className="rounded-full border border-line bg-bg px-3 py-1 text-xs text-muted transition hover:border-accent/60 hover:text-accent"
+            >
+              ■ 정지
+            </button>
+          </div>
+        )}
+        <div className="flex items-end gap-2 rounded-2xl border border-line bg-surface/30 px-3 py-2 transition focus-within:border-accent/70 focus-within:ring-4 focus-within:ring-accent/10">
           <textarea
             value={input}
             onChange={(e) => setInput(e.target.value)}
@@ -131,50 +139,89 @@ export default function Page() {
             rows={1}
             placeholder="무엇을 찾고 있나요?"
             aria-label="질문 입력"
-            className="max-h-40 flex-1 resize-none bg-transparent py-1.5 text-[15px] outline-none placeholder:text-neutral-400"
+            className="max-h-40 flex-1 resize-none bg-transparent py-1.5 text-[15px] outline-none placeholder:text-faint"
           />
           <button
             type="submit"
             disabled={busy || !input.trim()}
             aria-label="보내기"
-            className="mb-0.5 grid h-8 w-8 place-items-center rounded-lg bg-neutral-900 text-white transition disabled:opacity-30 dark:bg-white dark:text-neutral-900"
+            className="mb-0.5 grid h-8 w-8 place-items-center rounded-lg bg-accent text-accent-fg transition hover:opacity-90 disabled:opacity-30"
           >
             ↑
           </button>
         </div>
-        <p className="mt-2 text-center text-xs text-neutral-400">
-          내 Obsidian 노트를 검색해 출처와 함께 답합니다.
+        <p className="mt-2 text-center text-xs text-faint">
+          내 Obsidian 노트를 검색해 출처와 함께 답합니다 · 출처를 누르면 Obsidian에서 열려요
         </p>
       </form>
     </main>
   );
 }
 
-/** Renders one searchVault tool call as a ChatGPT/Claude-style "search step". */
+/** Assistant markdown answer + copy button. obsidian:// links open the note. */
+function Answer({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  if (!text.trim()) return null;
+  return (
+    <div className="group relative">
+      <div className="prose-chat">
+        <ReactMarkdown
+          urlTransform={(url) =>
+            url.startsWith("obsidian://") ? url : defaultUrlTransform(url)
+          }
+          components={{
+            a: ({ href, children }) => (
+              <a
+                href={href}
+                title={href?.startsWith("obsidian://") ? "Obsidian에서 열기" : href}
+              >
+                {children}
+              </a>
+            ),
+          }}
+        >
+          {text}
+        </ReactMarkdown>
+      </div>
+      <button
+        onClick={() => {
+          navigator.clipboard.writeText(text);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1200);
+        }}
+        className="mt-1.5 text-xs text-faint opacity-0 transition hover:text-accent group-hover:opacity-100"
+      >
+        {copied ? "복사됨" : "복사"}
+      </button>
+    </div>
+  );
+}
+
+/** One searchVault call rendered as a ChatGPT/Claude-style search step. */
 function SearchStep({
   part,
 }: {
   part: { state: string; input?: unknown; output?: unknown };
 }) {
-  const query =
-    (part.input as { query?: string } | undefined)?.query ?? "";
-  const hits =
-    (part.output as { hits?: Hit[] } | undefined)?.hits ?? [];
+  const query = (part.input as { query?: string } | undefined)?.query ?? "";
+  const out = part.output as { mode?: string; hits?: Hit[] } | undefined;
+  const hits = out?.hits ?? [];
   const done = part.state === "output-available";
 
   return (
-    <div className="rounded-xl border border-neutral-200 bg-neutral-50/60 px-3.5 py-2.5 text-[13px] dark:border-neutral-800 dark:bg-neutral-900/40">
-      <div className="flex items-center gap-1.5 text-neutral-500 dark:text-neutral-400">
-        <span>🔎</span>
+    <div className="rounded-xl border border-line bg-surface/40 px-3.5 py-2.5 text-[13px]">
+      <div className="flex items-center gap-1.5 text-muted">
+        <span className="text-accent">🔎</span>
         <span className="font-medium">노트 검색</span>
         {query && (
-          <code className="rounded bg-neutral-200/70 px-1.5 py-0.5 text-[12px] text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+          <code className="rounded bg-accent-soft px-1.5 py-0.5 text-[12px] text-accent">
             {query}
           </code>
         )}
-        {!done && <span className="text-neutral-400">…</span>}
+        {!done && <span className="text-faint">…</span>}
         {done && (
-          <span className="ml-auto text-[12px] text-neutral-400">
+          <span className="ml-auto text-[12px] text-faint">
+            {out?.mode === "hybrid" ? "hybrid · " : ""}
             {hits.length}개 발견
           </span>
         )}
@@ -182,16 +229,26 @@ function SearchStep({
       {done && hits.length > 0 && (
         <ul className="mt-2 space-y-1">
           {hits.map((h) => (
-            <li key={h.path} className="flex items-center gap-2 text-neutral-600 dark:text-neutral-400">
-              <span className="shrink-0 tabular-nums text-[11px] text-neutral-400">
-                {h.score.toFixed(1)}
+            <li key={h.path} className="flex items-center gap-2 text-muted">
+              <span className="shrink-0 tabular-nums text-[11px] text-faint">
+                {h.score.toFixed(2)}
               </span>
               {(h.domain || h.kind) && (
-                <span className="shrink-0 rounded bg-neutral-200/70 px-1.5 text-[11px] dark:bg-neutral-800">
+                <span className="shrink-0 rounded bg-surface px-1.5 text-[11px] text-faint">
                   {[h.domain, h.kind].filter(Boolean).join("/")}
                 </span>
               )}
-              <span className="truncate">{h.title}</span>
+              {h.url ? (
+                <a
+                  href={h.url}
+                  title="Obsidian에서 열기"
+                  className="truncate text-fg/80 underline-offset-2 hover:text-accent hover:underline"
+                >
+                  {h.title}
+                </a>
+              ) : (
+                <span className="truncate">{h.title}</span>
+              )}
             </li>
           ))}
         </ul>

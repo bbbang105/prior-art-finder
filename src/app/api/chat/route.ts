@@ -10,9 +10,15 @@ import {
   type UIMessage,
 } from "ai";
 import { z } from "zod";
+import path from "node:path";
 import { loadVault } from "@/core/loadVault";
 import { buildIndex, search } from "@/core/search";
 import { semanticSearch, rrf } from "@/retrieval/semantic";
+
+/** Deep link that opens the note in the Obsidian app. */
+function obsidianUrl(vaultPath: string, relPath: string): string {
+  return `obsidian://open?path=${encodeURIComponent(path.join(vaultPath, relPath))}`;
+}
 
 // Node runtime: the retrieval layer reads the vault from the filesystem.
 export const runtime = "nodejs";
@@ -114,6 +120,7 @@ export async function POST(req: Request) {
           domain: h.domain,
           kind: h.kind,
           score: h.score,
+          url: obsidianUrl(vaultPath, h.path),
           excerpt: (byPath.get(h.path)?.body ?? h.snippet).slice(0, BODY_CHARS),
         })),
       };
@@ -124,8 +131,8 @@ export async function POST(req: Request) {
     "너는 사용자가 자신이 과거에 직접 쓴 작업 노트(PR·트러블슈팅·설계 등)를 떠올리도록 돕는 비서다.",
     "반드시 먼저 `searchVault` 도구로 관련 노트를 검색한 뒤에 답한다. 질문을 키워드로 펼쳐(동의어·영문/한글) 검색하고, 결과가 부족하면 다른 키워드로 한두 번 더 검색한다.",
     "검색으로 찾은 노트의 내용만 근거로 한국어로 답한다. 거기 없는 내용은 지어내지 마라.",
-    "항상 출처를 [[경로]] 형식으로 인용한다.",
-    "답변 구조: **이렇게 했었음** → **⚠ 함정**(있으면) → **📎 출처**.",
+    "출처는 검색 결과의 `url` 값을 써서 `[노트제목](url)` 마크다운 링크로 표기한다(클릭하면 Obsidian에서 열림). `[[경로]]` 위키링크 형식은 쓰지 마라.",
+    "답변 구조: **이렇게 했었음** → **⚠ 함정**(있으면) → **📎 출처**(사용한 노트들을 위 링크 형식으로 나열).",
     "검색해도 관련 노트가 없으면 솔직히 '과거 기록을 못 찾았어요'라고 답한다.",
   ].join("\n");
 
