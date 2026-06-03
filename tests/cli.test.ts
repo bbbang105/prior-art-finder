@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseArgs } from '../src/cli/prior-art.js';
+import { parseArgs } from '../src/cli/hippo.js';
 
 describe('parseArgs', () => {
   it('parses query and filters', () => {
