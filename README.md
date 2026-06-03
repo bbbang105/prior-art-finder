@@ -88,6 +88,23 @@ docs/          # design, implementation plan, mockup
 
 Daily notes · images/attachments · `_index` / `_schema` / `_log` · `Templates` · cache folders.
 
+## Local stack (semantic search)
+
+의미검색을 켜려면 로컬 pgvector + Ollama 임베딩 모델이 필요해요. 관리 스크립트로 한 번에:
+
+```bash
+./scripts/hippo up        # pgvector 컨테이너 + Ollama 확인 + 웹(localhost:3000)
+./scripts/hippo down      # 웹 + pg 정지 (down --all 이면 ollama 까지)
+./scripts/hippo status    # pg / ollama / web / 임베딩된 노트 수
+./scripts/hippo logs pg     # pgvector 로그
+./scripts/hippo logs ollama # 임베딩 모델 로그
+./scripts/hippo embed     # vault를 (재)임베딩
+```
+
+- pg: Docker 컨테이너 `hippo-pg`(named volume `hippo-pgdata`, `--restart unless-stopped`).
+- ollama: 로컬 설치(`brew install ollama`) + `ollama pull bge-m3`.
+- 키워드(BM25)는 항상 실시간이라, 의미검색이 꺼져도 자동으로 BM25만으로 동작합니다.
+
 ## License
 
 MIT

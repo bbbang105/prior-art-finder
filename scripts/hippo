@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Hippo dev stack manager — pgvector + Ollama + web.
+#   ./scripts/hippo up | down | status | logs [pg|ollama] | embed
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PG="hippo-pg"
+PG_VOL="hippo-pgdata"
+OLLAMA_LOG="/tmp/hippo-ollama.log"
+OLLAMA_URL="http://localhost:11434"
+
+ensure_pg() {
+  if docker ps --format '{{.Names}}' | grep -qx "$PG"; then return; fi
+  if docker ps -a --format '{{.Names}}' | grep -qx "$PG"; then
+    docker start "$PG" >/dev/null && echo "▶ pg started"
+  else
+    echo "▶ creating $PG (pgvector, vol $PG_VOL)"
+    docker run -d --name "$PG" --restart unless-stopped \
+      -e POSTGRES_USER=hippo -e POSTGRES_PASSWORD=hippo -e POSTGRES_DB=hippo \
+      -p 5433:5432 -v "$PG_VOL":/var/lib/postgresql/data pgvector/pgvector:pg17 >/dev/null
+    until docker exec "$PG" pg_isready -U hippo >/dev/null 2>&1; do sleep 1; done
+    docker exec "$PG" psql -U hippo -d hippo -c "
+      CREATE EXTENSION IF NOT EXISTS vector;
+      CREATE TABLE IF NOT EXISTS notes (path text PRIMARY KEY, title text, domain text, kind text, body text, embedding vector(1024));
+      CREATE INDEX IF NOT EXISTS notes_embedding_idx ON notes USING hnsw (embedding vector_cosine_ops);" >/dev/null
+    echo "  schema ready — run './scripts/hippo embed' to index the vault"
+  fi
+}
+
+ensure_ollama() {
+  if curl -sf "$OLLAMA_URL/api/version" >/dev/null 2>&1; then return; fi
+  if command -v brew >/dev/null && brew services start ollama >/dev/null 2>&1; then
+    echo "▶ ollama started (brew service)"
+  else
+    nohup ollama serve >"$OLLAMA_LOG" 2>&1 &
+    echo "▶ ollama started (background → $OLLAMA_LOG)"
+  fi
+  until curl -sf "$OLLAMA_URL/api/version" >/dev/null 2>&1; do sleep 1; done
+}
+
+case "${1:-}" in
+  up)
+    ensure_pg
+    ensure_ollama
+    echo "▶ web → http://localhost:3000  (Ctrl-C to stop web; infra keeps running)"
+    cd "$ROOT" && exec pnpm dev
+    ;;
+  down)
+    pkill -f "next dev" 2>/dev/null && echo "■ web stopped" || true
+    docker stop "$PG" >/dev/null 2>&1 && echo "■ pg stopped" || true
+    echo "  (ollama left running — './scripts/hippo down --all' to stop it too)"
+    [ "${2:-}" = "--all" ] && { brew services stop ollama >/dev/null 2>&1 || pkill -f "ollama serve" 2>/dev/null; echo "■ ollama stopped"; }
+    ;;
+  status)
+    printf "pg:     %s\n" "$(docker ps --filter name=$PG --format '{{.Status}}' | grep . || echo stopped)"
+    printf "ollama: %s\n" "$(curl -sf $OLLAMA_URL/api/version >/dev/null 2>&1 && echo up || echo down)"
+    printf "web:    %s\n" "$(pgrep -f 'next dev' >/dev/null && echo up || echo down)"
+    printf "notes:  %s embedded\n" "$(docker exec $PG psql -U hippo -d hippo -tA -c 'SELECT count(*) FROM notes;' 2>/dev/null || echo '?')"
+    ;;
+  logs)
+    case "${2:-}" in
+      pg)     docker logs -f "$PG" ;;
+      ollama) tail -f "$OLLAMA_LOG" 2>/dev/null || tail -f /opt/homebrew/var/log/ollama.log ;;
+      *)      echo "usage: ./scripts/hippo logs [pg|ollama]   (web logs show in the 'up' terminal)" ;;
+    esac
+    ;;
+  embed)
+    cd "$ROOT" && exec pnpm run embed
+    ;;
+  *)
+    echo "usage: ./scripts/hippo {up|down [--all]|status|logs [pg|ollama]|embed}"
+    ;;
+esac
