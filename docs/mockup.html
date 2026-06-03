@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prior-Art Finder — 화면 목업</title>
+<style>
+  :root{
+    --bg:#0b0c0e; --panel:#141619; --panel2:#1a1d21; --border:#262a30;
+    --text:#e7e9ee; --muted:#8b919c; --accent:#7c5cff; --accent2:#22c55e;
+    --pr:#3b82f6; --doc:#f59e0b; --plan:#ec4899; --trouble:#ef4444;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Pretendard,Roboto,sans-serif}
+  .wrap{max-width:1080px;margin:0 auto;padding:32px 24px 64px}
+  .top{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  .logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--accent),#a78bfa);display:grid;place-items:center;font-weight:800;color:#fff}
+  h1{font-size:19px;margin:0;letter-spacing:-.2px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 22px 42px}
+  /* search */
+  .search{display:flex;gap:10px;background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:10px 12px;align-items:center}
+  .search svg{flex:0 0 auto;opacity:.6}
+  .search input{flex:1;background:none;border:0;color:var(--text);font-size:16px;outline:none}
+  .btn{background:var(--accent);color:#fff;border:0;border-radius:9px;padding:9px 16px;font-weight:600;cursor:pointer}
+  .filters{display:flex;gap:8px;margin:12px 0 26px;flex-wrap:wrap}
+  .chip{font-size:12.5px;color:var(--muted);background:var(--panel);border:1px solid var(--border);border-radius:999px;padding:5px 11px}
+  .chip b{color:var(--text)}
+  .chip.on{border-color:var(--accent);color:#cbbcff}
+  .layout{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media(max-width:860px){.layout{grid-template-columns:1fr}}
+  .sech{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 12px}
+  /* result cards */
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px 15px;margin-bottom:10px;transition:.15s}
+  .card:hover{border-color:#3a3f47;transform:translateY(-1px)}
+  .crow{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .badge{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;color:#fff}
+  .b-pr{background:var(--pr)} .b-doc{background:var(--doc)} .b-plan{background:var(--plan)} .b-trouble{background:var(--trouble)}
+  .dom{font-size:11.5px;color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:1px 7px}
+  .score{margin-left:auto;font-size:11.5px;color:var(--accent2);font-weight:700}
+  .ctitle{font-weight:650;font-size:14.5px;margin:0 0 4px}
+  .snip{color:var(--muted);font-size:13px;margin:0}
+  .snip mark{background:rgba(124,92,255,.25);color:#d8ccff;border-radius:3px;padding:0 2px}
+  /* synthesis */
+  .answer{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--border);border-radius:14px;padding:18px}
+  .answer h3{margin:0 0 12px;font-size:15px;display:flex;align-items:center;gap:8px}
+  .spark{width:18px;height:18px;border-radius:5px;background:linear-gradient(135deg,var(--accent),#a78bfa);display:inline-grid;place-items:center;font-size:11px}
+  .answer h4{margin:16px 0 6px;font-size:13px;color:#cbbcff;letter-spacing:.02em}
+  .answer p,.answer li{font-size:13.5px;color:#d3d7df}
+  .answer ul{margin:6px 0;padding-left:18px}
+  .warn{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.3);border-radius:9px;padding:10px 12px;margin-top:6px}
+  .warn b{color:#fca5a5}
+  .cite{color:#8aa0ff;text-decoration:none;border-bottom:1px dashed rgba(138,160,255,.4)}
+  .foot{margin-top:8px;font-size:11.5px;color:var(--muted)}
+  .pill{display:inline-block;font-size:11px;color:var(--muted);background:var(--panel);border:1px solid var(--border);border-radius:999px;padding:3px 10px;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="logo">◑</div>
+    <h1>Prior-Art Finder</h1>
+    <span class="pill" style="margin:0 0 0 6px">Phase 2 · 웹 알파 목업</span>
+  </div>
+  <p class="sub">내가 전에 풀었던 해법을 vault에서 찾아준다 — MyApp 다시 안 헤매게</p>
+
+  <div class="search">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+    <input value="MyApp에 FCM 푸시 알림 붙여야 하는데 전에 어떻게 했지?" />
+    <button class="btn">검색</button>
+  </div>
+  <div class="filters">
+    <span class="chip on">제외 도메인: <b>MyApp</b> ✕</span>
+    <span class="chip">종류: <b>전체</b></span>
+    <span class="chip">정렬: <b>관련도(BM25)</b></span>
+    <span class="chip">상위 <b>8</b>개</span>
+    <span class="chip" style="margin-left:auto">확장 키워드: FCM · 푸시 · 알림 · push · firebase · notification</span>
+  </div>
+
+  <div class="layout">
+    <!-- LEFT: ranked results -->
+    <div>
+      <p class="sech">검색 결과 · 4건</p>
+
+      <div class="card">
+        <div class="crow">
+          <span class="badge b-pr">PR</span><span class="dom">ProjectA</span>
+          <span class="score">★ 9.2</span>
+        </div>
+        <p class="ctitle">PR-66 · 새 글 등록 시 FCM 푸시 알림</p>
+        <p class="snip">…서버 <mark>FCM</mark> Admin SDK로 <mark>푸시</mark> 발송, after()로 응답 후 처리. 토큰 만료 정리 로직 포함…</p>
+      </div>
+
+      <div class="card">
+        <div class="crow">
+          <span class="badge b-pr">PR</span><span class="dom">ProjectA</span>
+          <span class="score">★ 8.1</span>
+        </div>
+        <p class="ctitle">PR-51 · SW 설정 환경변수 런타임 주입</p>
+        <p class="snip">…service worker에 <mark>firebase</mark> 설정을 환경변수로 주입 → 빌드 시 주입으로 전환…</p>
+      </div>
+
+      <div class="card">
+        <div class="crow">
+          <span class="badge b-pr">PR</span><span class="dom">ProjectA</span>
+          <span class="score">★ 7.6</span>
+        </div>
+        <p class="ctitle">PR-52 · Firebase SW 환경변수 런타임 주입</p>
+        <p class="snip">…SW는 빌드타임 env를 못 읽음 → 런타임 주입 패턴으로 <mark>firebase</mark> config 전달…</p>
+      </div>
+
+      <div class="card">
+        <div class="crow">
+          <span class="badge b-pr">PR</span><span class="dom">ProjectA</span>
+          <span class="score">★ 6.9</span>
+        </div>
+        <p class="ctitle">PR-53 · 푸시 알림 after() 전환 + SW 정리</p>
+        <p class="snip">…<mark>푸시</mark> 발송을 응답 블로킹에서 after()로 빼 지연 제거, SW 등록 정리…</p>
+      </div>
+    </div>
+
+    <!-- RIGHT: synthesized answer -->
+    <div>
+      <p class="sech">합성된 답 (선택 — Haiku)</p>
+      <div class="answer">
+        <h3><span class="spark">✦</span> 이렇게 했었어 — FCM 웹 푸시</h3>
+        <p>ProjectA에서 이미 풀었음. 순서는:</p>
+        <ul>
+          <li>서버: <b>Firebase Admin SDK</b>로 토큰에 발송. 발송은 <b>after()</b>로 빼서 응답 지연 제거 (<a class="cite" href="#">PR-66</a>, <a class="cite" href="#">PR-53</a>)</li>
+          <li>클라: SW(service worker)에 Firebase config 주입 — 단 <b>빌드타임 env를 SW가 못 읽음</b> → 런타임 주입 (<a class="cite" href="#">PR-52</a>)</li>
+        </ul>
+
+        <h4>⚠ 함정 (전에 당한 것)</h4>
+        <div class="warn">
+          <p style="margin:0"><b>Firebase SW 환경변수 주입 누락.</b> 처음에 SW에 키를 박았다가 노출됨 → 제거하고 주입으로 바꿈. MyApp에선 처음부터 주입으로. <a class="cite" href="#">PR-51</a></p>
+        </div>
+
+        <h4>📎 출처 (vault)</h4>
+        <p style="margin:0">PR-66 · PR-53 · PR-52 · PR-51 — 모두 <b>ProjectA</b> 도메인. 본문은 카드 클릭 → Obsidian에서 열림.</p>
+
+        <p class="foot">코어=키워드 검색(BM25) · 이 답은 상위 노트로 합성 · domain=MyApp 제외됨</p>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
