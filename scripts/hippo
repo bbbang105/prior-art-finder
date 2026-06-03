@@ -19,10 +19,7 @@ ensure_pg() {
       -e POSTGRES_USER=hippo -e POSTGRES_PASSWORD=hippo -e POSTGRES_DB=hippo \
       -p 5433:5432 -v "$PG_VOL":/var/lib/postgresql/data pgvector/pgvector:pg17 >/dev/null
     until docker exec "$PG" pg_isready -U hippo >/dev/null 2>&1; do sleep 1; done
-    docker exec "$PG" psql -U hippo -d hippo -c "
-      CREATE EXTENSION IF NOT EXISTS vector;
-      CREATE TABLE IF NOT EXISTS notes (path text PRIMARY KEY, title text, domain text, kind text, body text, embedding vector(1024));
-      CREATE INDEX IF NOT EXISTS notes_embedding_idx ON notes USING hnsw (embedding vector_cosine_ops);" >/dev/null
+    docker exec -i "$PG" psql -U hippo -d hippo < "$ROOT/src/db/schema.sql" >/dev/null
     echo "  schema ready — run './scripts/hippo embed' to index the vault"
   fi
 }
